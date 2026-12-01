@@ -60,3 +60,30 @@ describe("inicioDoCicloAtual: o ciclo vira dia 27", () => {
     );
   });
 });
+
+describe("aplicarDireitoPadrao: célula de crédito vazia vale R$ 300", async () => {
+  // @ts-expect-error: script .mjs sem tipos
+  const { aplicarDireitoPadrao } = await import("./syncEmployeesFromSheet.mjs");
+  const linha = (cents: number, creditoVazio: boolean, role = "employee") => ({
+    full_name: "X",
+    cpf: "00000000001",
+    role,
+    credito_direito_cents: cents,
+    creditoVazio,
+  });
+  const direitos = (l: unknown[]) =>
+    aplicarDireitoPadrao(l).map((e: { credito_direito_cents: number }) => e.credito_direito_cents);
+
+  it("funcionário sem valor recebe o padrão, e valor preenchido manda", () => {
+    expect(direitos([linha(0, true), linha(100000, false), linha(0, false)])).toEqual([30000, 100000, 0]);
+  });
+  it("conta de serviço sem valor continua zerada", () => {
+    expect(direitos([linha(30000, false), linha(0, true, "rh"), linha(0, true, "separacao"), linha(0, true, "admin")])).toEqual([30000, 0, 0, 0]);
+  });
+  it("coluna inteira vazia é planilha quebrada: ninguém recebe o padrão", () => {
+    expect(direitos([linha(0, true), linha(0, true)])).toEqual([0, 0]);
+  });
+  it("o campo auxiliar não vai para o banco", () => {
+    expect(aplicarDireitoPadrao([linha(30000, false)])[0]).not.toHaveProperty("creditoVazio");
+  });
+});

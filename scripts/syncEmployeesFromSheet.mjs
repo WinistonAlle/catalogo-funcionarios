@@ -169,6 +169,30 @@ function parseMoneyToCentsBR(value) {
   return Math.round(num * 100);
 }
 
+/**
+ * TODO FUNCIONÁRIO TEM R$ 300 POR CICLO (01/12/2026).
+ *
+ * A coluna `credito_mensal` fica OCULTA na planilha, então quem cadastra
+ * funcionário novo preenche só nome e CPF. Célula vazia virava direito 0: os 26
+ * cadastrados entre 08/10 e 24/11/2026 nasceram sem poder comprar.
+ *
+ * Agora vazio = padrão, só para `role = employee` (admin, rh e separacao são
+ * contas de serviço). Valor preenchido manda sempre, inclusive um "0" explícito.
+ *
+ * Se NENHUMA linha tem valor (coluna sumiu, foi renomeada ou limpa), o padrão
+ * não entra: tudo continua 0 e as travas de planilha quebrada disparam.
+ */
+export const DIREITO_PADRAO_CENTS = 30000;
+
+export function aplicarDireitoPadrao(employees) {
+  const planilhaTemCredito = employees.some((e) => e.credito_direito_cents > 0);
+  return employees.map(({ creditoVazio, ...e }) =>
+    planilhaTemCredito && creditoVazio && e.role === "employee"
+      ? { ...e, credito_direito_cents: DIREITO_PADRAO_CENTS }
+      : e
+  );
+}
+
 // Decide se hoje é “rodada mensal” (dia 27) ou diária.
 // Você pode FORÇAR o modo mensal para teste com: SYNC_CREDITO_MENSAL=1
 /** O ciclo de crédito vira todo dia 27 (igual a CYCLE_START_DAY do front). */
@@ -452,12 +476,13 @@ async function readEmployeesFromSheet() {
         cpf,
         role,
         credito_direito_cents,
+        creditoVazio: !String(creditoRaw ?? "").trim(),
       };
     })
     .filter((e) => e.cpf.length === 11 && e.full_name);
 
   console.log(`✅ Funcionários lidos da planilha: ${employees.length}`);
-  return employees;
+  return aplicarDireitoPadrao(employees);
 }
 
 // -------------------------
