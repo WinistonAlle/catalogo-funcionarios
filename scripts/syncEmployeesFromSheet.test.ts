@@ -1,7 +1,7 @@
 // scripts/syncEmployeesFromSheet.test.ts
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — script .mjs sem tipos; só as funções puras interessam aqui.
-import { inicioDoCicloAtual } from "./syncEmployeesFromSheet.mjs";
+import { inicioDoCicloAtual, removerCpfsRepetidos } from "./syncEmployeesFromSheet.mjs";
 
 /**
  * O CICLO QUE DECIDE SE O SALDO É REESCRITO.
@@ -85,5 +85,22 @@ describe("aplicarDireitoPadrao: célula de crédito vazia vale R$ 300", async ()
   });
   it("o campo auxiliar não vai para o banco", () => {
     expect(aplicarDireitoPadrao([linha(30000, false)])[0]).not.toHaveProperty("creditoVazio");
+  });
+});
+
+describe("removerCpfsRepetidos", () => {
+  it("CPF repetido não derruba a rodada: fica a última linha e o log sabe quais", () => {
+    const { employees, repetidos } = removerCpfsRepetidos([
+      { full_name: "LAYON", cpf: "07393546124", linha: 172, credito_direito_cents: 0 },
+      { full_name: "ANA", cpf: "11111111111", linha: 173, credito_direito_cents: 30000 },
+      { full_name: "LAYON", cpf: "07393546124", linha: 295, credito_direito_cents: 30000 },
+    ]);
+    expect(employees).toHaveLength(2);
+    expect(employees.find((e: { cpf: string }) => e.cpf === "07393546124")).toEqual({
+      full_name: "LAYON",
+      cpf: "07393546124",
+      credito_direito_cents: 30000,
+    });
+    expect(repetidos).toEqual([{ cpf: "07393546124", nome: "LAYON", linhas: [172, 295] }]);
   });
 });

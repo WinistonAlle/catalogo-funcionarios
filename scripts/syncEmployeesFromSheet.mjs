@@ -182,6 +182,28 @@ function parseMoneyToCentsBR(value) {
  * Se NENHUMA linha tem valor (coluna sumiu, foi renomeada ou limpa), o padrão
  * não entra: tudo continua 0 e as travas de planilha quebrada disparam.
  */
+/**
+ * CPF repetido na planilha (o RH cadastra de novo quem já estava lá) faz o
+ * upsert recusar a rodada INTEIRA ("ON CONFLICT DO UPDATE command cannot affect
+ * row a second time") e ninguém mais sincroniza. Fica a ÚLTIMA linha de cada
+ * CPF (a edição mais nova do RH) e o log aponta as linhas repetidas.
+ */
+export function removerCpfsRepetidos(employees) {
+  const porCpf = new Map();
+  const repetidos = [];
+  for (const e of employees) {
+    const anterior = porCpf.get(e.cpf);
+    if (anterior) {
+      repetidos.push({ cpf: e.cpf, nome: e.full_name, linhas: [anterior.linha, e.linha] });
+      porCpf.delete(e.cpf);
+    }
+    porCpf.set(e.cpf, e);
+  }
+  return {
+    employees: [...porCpf.values()].map(({ linha, ...e }) => e),
+    repetidos,
+  };
+}
 export const DIREITO_PADRAO_CENTS = 30000;
 
 export function aplicarDireitoPadrao(employees) {
@@ -457,9 +479,10 @@ async function readEmployeesFromSheet() {
     process.exit(1);
   }
 
-  const employees = rows
-    .filter((row) => row[iName] && row[iCpf])
-    .map((row) => {
+  const lidos = rows
+    .map((row, i) => ({ row, linha: i + 2 }))
+    .filter(({ row }) => row[iName] && row[iCpf])
+    .map(({ row, linha }) => {
       const full_name = row[iName].toString().trim();
       const cpf = normalizeCpf(row[iCpf]);
 
@@ -477,9 +500,16 @@ async function readEmployeesFromSheet() {
         role,
         credito_direito_cents,
         creditoVazio: !String(creditoRaw ?? "").trim(),
+        linha,
       };
     })
     .filter((e) => e.cpf.length === 11 && e.full_name);
+  const { employees, repetidos } = removerCpfsRepetidos(lidos);
+  for (const r of repetidos) {
+    console.warn(
+      `⚠️ CPF repetido na planilha: ${r.nome} (${r.cpf}) nas linhas ${r.linhas.join(" e ")}. Vale a linha ${r.linhas[1]}; peça ao RH para apagar a outra.`
+    );
+  }
 
   console.log(`✅ Funcionários lidos da planilha: ${employees.length}`);
   return aplicarDireitoPadrao(employees);
