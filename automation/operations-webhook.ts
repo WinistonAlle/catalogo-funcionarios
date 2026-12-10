@@ -1017,7 +1017,7 @@ type FirstAccessLookup =
 async function lookupPrimeiroAcesso(cpf: string): Promise<FirstAccessLookup> {
   const { data: rows, error } = await supabase
     .from("employees")
-    .select("id, full_name, cpf, role, user_id")
+    .select("id, full_name, cpf, role, user_id, status")
     .eq("cpf", cpf)
     .limit(1);
 
@@ -1025,6 +1025,7 @@ async function lookupPrimeiroAcesso(cpf: string): Promise<FirstAccessLookup> {
 
   const employee = rows?.[0];
   if (!employee) return { pendente: false, motivo: "CPF não encontrado." };
+  if (employee.status === "inactive") return { pendente: false, motivo: "Acesso desligado." };
   if (!isPrivilegedRole(employee.role)) {
     return { pendente: false, motivo: "Conta não é de admin/RH." };
   }

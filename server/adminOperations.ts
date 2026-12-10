@@ -102,7 +102,7 @@ export async function authorizePrivilegedUser(
 
   const { data: employee, error: employeeError } = await supabase
     .from("employees")
-    .select("id, user_id, cpf, full_name, role")
+    .select("id, user_id, cpf, full_name, role, status")
     .eq("user_id", userData.user.id)
     .maybeSingle();
 
@@ -112,6 +112,11 @@ export async function authorizePrivilegedUser(
 
   if (!employee) {
     return { ok: false, status: 403, error: "Employee not found / not linked" };
+  }
+
+  // Desligado pelo RH (10/12/2026): sessão antiga de admin/RH não manda mais.
+  if ((employee as any).status === "inactive") {
+    return { ok: false, status: 403, error: "Acesso desligado" };
   }
 
   const role = String((employee as any).role || "").toLowerCase();
