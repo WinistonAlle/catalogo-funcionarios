@@ -11,6 +11,7 @@ import {
   PasswordRequiredError,
   type EmployeeSession,
 } from "@/services/auth";
+import { consumirAvisoSessaoCaida } from "@/lib/sessaoCaida";
 
 /* ================= PAGE LOCK (sem scroll/bounce) ================= */
 
@@ -307,6 +308,17 @@ const Helper = styled.p`
   color: #6f6f6f;
 `;
 
+const AvisoSessao = styled.p`
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff7e6;
+  border: 1px solid #f3c77a;
+  color: #7a4b00;
+  font-size: 0.9rem;
+  line-height: 1.35;
+`;
+
 const ErrorMsg = styled.p`
   margin: 6px 0 0;
   font-size: 0.9rem;
@@ -358,6 +370,8 @@ const Login: React.FC = () => {
   const [firstAccess, setFirstAccess] = useState(false);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  // Lido uma vez so: o aviso aparece nesta visita e some no F5.
+  const [sessaoCaiu] = useState(() => consumirAvisoSessaoCaida());
 
   // A tela de criar senha é a mesma nos dois caminhos; só o texto muda.
   const creatingPassword = firstAccess || pendingSession !== null;
@@ -581,6 +595,11 @@ const Login: React.FC = () => {
             </>
           ) : (
             <>
+              {sessaoCaiu && (
+                <AvisoSessao role="status">
+                  Sua sessão expirou. Entre de novo para continuar.
+                </AvisoSessao>
+              )}
               <Field>
                 <Label htmlFor="cpf">CPF</Label>
                 <NeumorphicInput

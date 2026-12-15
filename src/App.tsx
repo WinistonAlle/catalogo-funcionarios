@@ -57,6 +57,7 @@ const Destaques = lazy(() => import("./pages/Destaques"));
 
 import { isSuperAdminSession } from "./lib/superAdmin";
 import { refreshEmployeeSession } from "./services/auth";
+import { vigiarSessao } from "./lib/sessaoCaida";
 
 const queryClient = new QueryClient();
 const MAINTENANCE_MODE = false;
@@ -139,6 +140,9 @@ function App() {
      corrige em seguida. Bloquear deixaria toda visita esperando uma ida ao
      banco por causa de um caso raro. */
   const [sessionVersion, setSessionVersion] = useState(0);
+  /* Sessao caida: o app achava que estava logado e o banco ja tinha soltado
+     a pessoa (ver src/lib/sessaoCaida.ts). Volta pro login com aviso. */
+  useEffect(() => vigiarSessao(), []);
 
   useEffect(() => {
     let vivo = true;
